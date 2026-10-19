@@ -5,6 +5,9 @@ release/
 !.env.example
 *.log
 *.png
+!ui/*.png
+!build/*.png
+!preview.png
 *.db
 *.sqlite*
 tracker.json

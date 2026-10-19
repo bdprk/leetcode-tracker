@@ -7,7 +7,7 @@
   "scripts": {
     "start": "electron .",
     "pack": "electron-builder --win dir",
-    "test": "node --test core.test.cjs"
+    "test": "node --test core.test.cjs review.test.cjs collect.test.cjs"
   },
   "devDependencies": {
     "electron": "^44.7.0",
@@ -21,6 +21,8 @@
       "main.cjs",
       "preload.cjs",
       "core.cjs",
+      "collect.cjs",
+      "review.cjs",
       "cloud-client.cjs",
       "index.html",
       "renderer.js",
@@ -33,7 +35,8 @@
       "output": "release"
     },
     "win": {
-      "target": "dir"
+      "target": "dir",
+      "icon": "build/icon.ico"
     }
   }
 }

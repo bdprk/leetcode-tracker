@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bgGrad" x1="12%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#9C5D41" />
+      <stop offset="100%" stop-color="#763F2A" />
+    </linearGradient>
+    <linearGradient id="checkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A2D790" />
+      <stop offset="100%" stop-color="#76B565" />
+    </linearGradient>
+    <filter id="dropShadow" filterUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#361709" flood-opacity="0.32" />
+    </filter>
+  </defs>
+
+  <!-- Squircle Base -->
+  <rect x="8" y="8" width="112" height="112" rx="28" ry="28" fill="url(#bgGrad)" />
+  <!-- Subtle Top Highlight Border -->
+  <rect x="8.75" y="8.75" width="110.5" height="110.5" rx="27.25" ry="27.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5" />
+
+  <!-- Code Bracket < (Warm Ivory) -->
+  <path d="M 50 42 L 31 64 L 50 86" 
+        fill="none" 
+        stroke="#FAF8F5" 
+        stroke-width="12" 
+        stroke-linecap="round" 
+        stroke-linejoin="round" 
+        filter="url(#dropShadow)" />
+
+  <!-- Accepted Checkmark ✓ (Fresh Sage Green) -->
+  <path d="M 62 64 L 75 80 L 97 46" 
+        fill="none" 
+        stroke="url(#checkGrad)" 
+        stroke-width="12" 
+        stroke-linecap="round" 
+        stroke-linejoin="round" 
+        filter="url(#dropShadow)" />
+</svg>
