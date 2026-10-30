@@ -1,3 +1,4 @@
+(function () {
 const REVIEW_INTERVALS = [1, 2, 4, 7, 15, 30]; // 艾宾浩斯复习间隔节点（天）
 
 const key = timestamp => new Date(timestamp * 1000 + 28800000).toISOString().slice(0, 10);
@@ -359,3 +360,4 @@ window.LCreview = {
   reviewStats,
   filterReviewItems
 };
+})();
