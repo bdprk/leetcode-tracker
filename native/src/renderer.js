@@ -15,8 +15,19 @@ function switchTab(tab){
   if(!isDash&&state)renderReview(state);
 }
 
+/* 界面状态指纹：3 秒轮询只在真正变化时才重绘。
+   原来每次轮询都无条件 render()，即使什么都没变也会重算统计、
+   重跑数字动画，最小化时也在跑。 */
+let lastStateKey='';
+function stateKey(s){
+  const r=s.reviewStats||{};
+  return [s.records?s.records.length:0,s.lastCollected,s.busy,s.cloudBusy,s.account,s.site,s.hasToken,
+    r.todayTaskTotal,r.todayPendingCount,r.reviewedTodayCount,r.naturalDueCount,r.masteredCount].join('|');
+}
+
 function render(s){
   state=s;
+  lastStateKey=stateKey(s);
   const today=s.records.filter(r=>day(r.timestamp)===day(Date.now()/1000)),ready=!!s.lastCollected||s.records.length>0;
   for(const [id,value]of Object.entries({accepted:today.filter(r=>r.status==='Accepted').length,submissions:today.length,historical:new Set(s.records.filter(r=>r.status==='Accepted').map(r=>r.slug)).size})){
     Motion.number($(id),ready?value:'—');
@@ -363,4 +374,8 @@ if(window.tracker?.onSwitchTab){
 }
 
 run(()=>window.tracker.state());
-setInterval(()=>window.tracker.state().then(render).catch(()=>{}),3000);
+// 隐藏/最小化时不轮询；状态没变不重绘（stateKey 在 render 里同步更新）
+setInterval(()=>{
+  if(document.hidden)return;
+  window.tracker.state().then(s=>{if(stateKey(s)!==lastStateKey)render(s);}).catch(()=>{});
+},3000);

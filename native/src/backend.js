@@ -17,9 +17,16 @@
   const todayKey = () => C.key(Date.now() / 1000);
   const LCcore = C, LCreview = R, LCcollect = P;
 
+  /* 落盘合并：store 是原地修改的对象，已排队的那次写入执行时读到的就是最新值，
+     所以连点设置/连续提交时不必排 N 次整份序列化 + IPC。 */
+  let saveQueued = false;
   async function persist() {
-    const snapshot = JSON.stringify(store);
-    writes = writes.then(async () => { await api.core.invoke("save_store", { store }); });
+    if (saveQueued) return writes;
+    saveQueued = true;
+    writes = writes.then(async () => {
+      saveQueued = false;
+      await api.core.invoke("save_store", { store });
+    });
     return writes;
   }
 

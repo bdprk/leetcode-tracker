@@ -363,4 +363,19 @@ if(window.tracker?.onSwitchTab){
 }
 
 run(()=>window.tracker.state());
-setInterval(()=>window.tracker.state().then(render).catch(()=>{}),3000);
+/* 3 秒轮询：隐藏时不跑，状态没变不重绘。
+   原来每次轮询都无条件 render()，即使什么都没变也会重算统计并重跑数字动画，
+   最小化到托盘时仍在跑。 */
+let lastStateKey='';
+function stateKey(s){
+  return [s.records?s.records.length:0,s.lastCollected,s.busy,s.cloudBusy,s.account,s.site,s.hasToken].join('|');
+}
+setInterval(()=>{
+  if(document.hidden)return;
+  window.tracker.state().then(s=>{
+    const key=stateKey(s);
+    if(key===lastStateKey)return;
+    lastStateKey=key;
+    render(s);
+  }).catch(()=>{});
+},3000);

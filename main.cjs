@@ -7,6 +7,7 @@ const {computeReviewSchedule,applyReviewAction,batchMasterOlderThan,autoSyncRevi
 const fetch=require('./cloud-client.cjs');
 const {planSubmissionPage}=require('./collect.cjs');
 let win,tray,loginWindow,quitting=false,busy=false,cloudTask=null;
+let lastCloudPull=0;
 let store={site:'cn',account:'',records:[],lastCollected:null,lastUploaded:null,error:'',auto:true,token:'',reviews:{},reviewSettings:{notify:true,notifyTime:'09:00',lastNotifiedDate:''}};
 const host=()=> 'https://leetcode.'+(store.site==='com'?'com':'cn');
 const file=()=>path.join(app.getPath('userData'),'tracker.json');
@@ -114,14 +115,27 @@ async function upload(){
   if(!records.length)throw Error('还没有可上传的本地提交记录');
   store.lastUploaded=new Date().toISOString();await persist();return view();
 }
-function syncCloud(){
+// 全量拉云端归档不便宜：分页下载 + 全量合并 + 整库落盘，不能每分钟都跑。
+// 规则：设置里关掉自动同步就只响应手动/明确触发；本地有未上传的改动时立即同步；
+// 否则全量拉取最多 10 分钟一次。
+function syncCloud(force=false){
   if(cloudTask)return cloudTask;
   if(!store.token||!store.account)return Promise.resolve(view());
+  if(!force&&store.auto===false)return Promise.resolve(view());
+  if(!force){
+    const site=store.site,account=store.account;
+    const pending=store.records.some(r=>{
+      if(r.site!==site||r.account!==account)return false;
+      const id=account+':'+site+':'+r.id;
+      return store.uploaded?.[id]!==JSON.stringify([r.status,r.title,r.lang]);
+    });
+    if(!pending&&Date.now()-lastCloudPull<10*60*1000)return Promise.resolve(view());
+  }
   cloudTask=(async()=>{try{
     const token=safeStorage.decryptString(Buffer.from(store.token,'base64'));
     const remote=[];for(let offset=0;offset<=1000000;offset+=500){const response=await fetch('https://www.bdprk.com/api/cloud/leetcode/archive?site='+store.site+'&offset='+offset,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(30000)});if(!response.ok)throw Error('云端连接失败（'+response.status+'）');const data=await response.json();remote.push(...data.records.map(r=>({...r,account:store.account})));if(!data.hasMore)break;}
     // Preserve richer local metadata; cloud restores records absent on this device.
-    store.records=merge(remote,store.records);await persist();await upload();store.cloudError='';await persist();updateTray();return view();
+    store.records=merge(remote,store.records);await persist();await upload();store.cloudError='';lastCloudPull=Date.now();await persist();updateTray();return view();
   }catch(e){store.cloudError=e.message;await persist();return view()}finally{cloudTask=null}})();return cloudTask;
 }
 function show(tab){
@@ -191,7 +205,7 @@ app.on('second-instance',()=>{if(win)show()});app.on('before-quit',()=>{quitting
 app.on('window-all-closed',e=>e.preventDefault());
 app.whenReady().then(async()=>{
   try{store={...store,...JSON.parse(await fs.readFile(file(),'utf8'))}}catch(e){if(e.code!=='ENOENT')throw e;}
-  win=new BrowserWindow({width:1180,height:820,minWidth:840,minHeight:640,title:'trevv LeetCode',icon:path.join(__dirname,'ui','icon.ico'),autoHideMenuBar:true,backgroundColor:'#F5F3ED',webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
+  win=new BrowserWindow({width:1180,height:820,minWidth:840,minHeight:640,title:'trevv LeetCode',icon:path.join(__dirname,'ui','icon.ico'),autoHideMenuBar:true,backgroundColor:'#F5F3ED',webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,spellcheck:false}});
   win.setTitle('LeetCode');
   win.on('page-title-updated',event=>event.preventDefault());
   const localUrl=pathToFileURL(path.join(__dirname,'index.html')).href;
@@ -201,7 +215,7 @@ app.whenReady().then(async()=>{
     if(store.site!==options.site){if(loginWindow&&!loginWindow.isDestroyed())loginWindow.close();store.site=options.site;store.account='';store.lastCollected=null;store.lastUploaded=null;}
     store.auto=!!options.auto;
     if(typeof options.token==='string'&&options.token.trim()){if(!safeStorage.isEncryptionAvailable())throw Error('系统加密不可用，无法保存密钥');store.token=safeStorage.encryptString(options.token.trim()).toString('base64');}
-    if(options.clearToken)store.token='';await persist();updateTray();if(store.token)setTimeout(()=>syncCloud(),0);return view();
+    if(options.clearToken)store.token='';await persist();updateTray();if(store.token)setTimeout(()=>syncCloud(true),0);return view();
   },openProblem:async(slug)=>{if(typeof slug!=='string'||!/^[A-Za-z0-9-]{1,180}$/.test(slug))throw Error('题目地址无效');await require('electron').shell.openExternal(host()+'/problems/'+slug+'/');},
   reviewAction:async(slug,action)=>{if(typeof slug!=='string'||!slug)throw Error('题目无效');const today=key(Date.now()/1000);const question=computeReviewSchedule(store.records.filter(r=>r.account===store.account&&r.site===store.site),store.reviews||{},today).find(i=>i.slug===slug);if(!question)throw Error('至少通过一次的题目才能复习');if(!question.isOldQuestion)throw Error('首次通过的题目从明天开始复习');if(question.reviewedToday&&action==='pass')return view();store.reviews=applyReviewAction(store.reviews||{},slug,action,today);await persist();updateTray();return view();},
   batchReviewAction:async(action,options={})=>{const today=key(Date.now()/1000);const cur=store.records.filter(r=>r.account===store.account&&r.site===store.site);if(action==='masterOlderThan'){const days=Number(options.days)||30;const res=batchMasterOlderThan(cur,store.reviews||{},days,today);store.reviews=res.reviews;await persist();updateTray();return view();}throw Error('不支持的批量操作');},
@@ -215,7 +229,7 @@ app.whenReady().then(async()=>{
   setTimeout(()=>syncCloud(),1000);
   setTimeout(()=>{if(store.account&&!busy)collect().catch(()=>{})},8000);
   setTimeout(()=>checkDailyNotification(),3000);
-  setInterval(()=>{if(!busy)syncCloud()},60000);
+  setInterval(()=>{if(!busy&&store.auto!==false)syncCloud()},60000);
   setInterval(()=>{if(store.auto&&store.account&&!busy)collect().catch(()=>{})},5*60*1000);
   setInterval(()=>checkDailyNotification(),60*1000);
 }).catch(error=>{require('electron').dialog.showErrorBox('启动失败',error.message);app.quit()});
