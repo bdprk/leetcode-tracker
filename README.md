@@ -1,5 +1,11 @@
 # LeetCode 桌面软件
 
+**当前版本：`desktop/`（PySide6 低内存壳）**，双击 `desktop/启动LeetCode.vbs` 启动。架构与 `tft-desktop-simplified` 同源：QWebEngine 直接加载本地前端 + QWebChannel 桥 + Python 后端。登录在独立窗口完成（支持中国站/国际站，Cookie 由后端捕获后直连采集，无 CORS 限制）。首次启动自动合并迁移 Electron 版与旧 Tauri 原生版的数据。详见 `desktop/README.md`。
+
+下文为旧 Electron 版说明（保留作参考，其数据目录 `%APPDATA%/trevv-leetcode` 已被新版迁移读取）。
+
+---
+
 Windows 桌面端，主面板采用用户提供的 Modern AI Design System v3 原始 theme.css/components.css。关闭窗口后保留托盘，右键托盘可以退出。
 
 ## 运行
